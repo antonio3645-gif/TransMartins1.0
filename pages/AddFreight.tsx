@@ -1,18 +1,20 @@
-import React, { useState, ChangeEvent } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { saveFreight } from '../services/storage';
 import { FreightStatus, Freight, Expense } from '../types';
 import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
-import { Camera, Save, Plus, Trash2, X, Map as MapIcon, DollarSign, Truck } from 'lucide-react';
-import { analyzeReceiptImage, getRouteCoordinates } from '../services/geminiService';
+import { Save, Trash2, X, Map as MapIcon, DollarSign, Truck, Plus, Receipt } from 'lucide-react';
 
 export const AddFreight: React.FC = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
-  const [isMapLoading, setIsMapLoading] = useState(false);
-  const [analyzingReceipt, setAnalyzingReceipt] = useState(false);
+
+  // Manual Expense State
+  const [manualExpenseDesc, setManualExpenseDesc] = useState('');
+  const [manualExpenseAmount, setManualExpenseAmount] = useState('');
+  const [manualExpenseCategory, setManualExpenseCategory] = useState('Outros');
 
   const [formData, setFormData] = useState<Omit<Freight, 'id' | 'expenses'> & { expenses: Expense[] }>({
     origin: '',
@@ -57,60 +59,34 @@ export const AddFreight: React.FC = () => {
     }, 500);
   };
 
-  const handleOpenMap = async () => {
+  const handleOpenMap = () => {
     if (!formData.origin || !formData.destination) {
         alert("Preencha Origem e Destino para ver o mapa.");
         return;
     }
-    
-    setIsMapLoading(true);
-    try {
-        const coords = await getRouteCoordinates(formData.origin, formData.destination);
-        navigate(`/map?ol=${coords.originLat}&ola=${coords.originLng}&dl=${coords.destLat}&dla=${coords.destLng}&o=${encodeURIComponent(formData.origin)}&d=${encodeURIComponent(formData.destination)}`);
-    } catch (e) {
-        alert("Erro ao carregar mapa. Verifique as cidades.");
-    } finally {
-        setIsMapLoading(false);
-    }
+    // Open Google Maps natively
+    const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(formData.origin)}&destination=${encodeURIComponent(formData.destination)}`;
+    window.open(url, '_blank');
   };
 
-  // Receipt Scanner Logic
-  const handleReceiptUpload = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const addManualExpense = () => {
+    if(!manualExpenseDesc || !manualExpenseAmount) return;
+    
+    const newExpense: Expense = {
+        id: crypto.randomUUID(),
+        category: manualExpenseCategory as any,
+        amount: Number(manualExpenseAmount),
+        date: new Date().toISOString(),
+        description: manualExpenseDesc
+    };
 
-    setAnalyzingReceipt(true);
-    try {
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        const base64String = reader.result as string;
-        // Remove data URL prefix for API
-        const base64Data = base64String.split(',')[1];
-        
-        try {
-            const result = await analyzeReceiptImage(base64Data);
-            const newExpense: Expense = {
-                id: crypto.randomUUID(),
-                category: (result.category as any) || 'Other',
-                amount: result.amount || 0,
-                date: result.date || new Date().toISOString(),
-                description: result.description || 'Despesa detectada'
-            };
-            setFormData(prev => ({
-                ...prev,
-                expenses: [...prev.expenses, newExpense]
-            }));
-        } catch (err) {
-            alert("Não foi possível ler o recibo. Tente novamente ou adicione manualmente.");
-        } finally {
-            setAnalyzingReceipt(false);
-        }
-      };
-      reader.readAsDataURL(file);
-    } catch (error) {
-      console.error(error);
-      setAnalyzingReceipt(false);
-    }
+    setFormData(prev => ({
+        ...prev,
+        expenses: [...prev.expenses, newExpense]
+    }));
+
+    setManualExpenseDesc('');
+    setManualExpenseAmount('');
   };
 
   const removeExpense = (id: string) => {
@@ -142,11 +118,9 @@ export const AddFreight: React.FC = () => {
                 <h2 className="text-lg font-semibold text-gray-700">1. Detalhes da Viagem</h2>
                 <button 
                     onClick={handleOpenMap}
-                    disabled={isMapLoading}
                     className="text-brand-600 text-sm font-medium flex items-center gap-1 bg-brand-50 px-3 py-1.5 rounded-lg active:scale-95 transition-transform"
                 >
-                    {isMapLoading ? <span className="animate-spin w-4 h-4 border-2 border-brand-600 border-t-transparent rounded-full"></span> : <MapIcon size={16} />}
-                    Ver rota
+                    <MapIcon size={16} /> Ver no Google Maps
                 </button>
             </div>
             
@@ -207,40 +181,48 @@ export const AddFreight: React.FC = () => {
 
       {step === 3 && (
         <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
-            <div className="flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-gray-700">3. Comprovantes (Opcional)</h2>
-                <div className="relative">
-                    <input 
-                        type="file" 
-                        accept="image/*" 
-                        capture="environment"
-                        className="absolute inset-0 w-full h-full opacity-0 z-10 cursor-pointer"
-                        onChange={handleReceiptUpload}
-                        disabled={analyzingReceipt}
-                    />
-                    <Button variant="secondary" className="text-xs py-2 px-3" disabled={analyzingReceipt}>
-                        {analyzingReceipt ? (
-                            <span className="flex items-center">Lendo...</span>
-                        ) : (
-                            <span className="flex items-center"><Camera size={16} className="mr-2"/> Scan Recibo</span>
-                        )}
-                    </Button>
+            <h2 className="text-lg font-semibold text-gray-700">3. Despesas Extras (Opcional)</h2>
+
+            {/* Manual Entry Form */}
+            <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                <h3 className="text-sm font-bold text-gray-600 mb-3">Adicionar Despesa</h3>
+                <Input 
+                    placeholder="Descrição (ex: Jantar)" 
+                    value={manualExpenseDesc} 
+                    onChange={e => setManualExpenseDesc(e.target.value)} 
+                    className="mb-3"
+                />
+                <div className="flex gap-2">
+                    <div className="flex-1">
+                        <Input 
+                            type="number" 
+                            placeholder="Valor" 
+                            value={manualExpenseAmount} 
+                            onChange={e => setManualExpenseAmount(e.target.value)} 
+                        />
+                    </div>
+                    <button 
+                        onClick={addManualExpense}
+                        disabled={!manualExpenseDesc || !manualExpenseAmount}
+                        className="bg-brand-600 text-white rounded-xl px-4 h-[50px] mt-[1px] disabled:opacity-50"
+                    >
+                        <Plus size={24} />
+                    </button>
                 </div>
             </div>
 
             {/* Expenses List */}
             <div className="space-y-3">
                 {formData.expenses.length === 0 ? (
-                    <div className="text-center py-8 border-2 border-dashed border-gray-200 rounded-xl text-gray-400">
-                        <p>Nenhum comprovante extra.</p>
-                        <p className="text-xs mt-1">Custos lançados na etapa anterior já foram salvos.</p>
+                    <div className="text-center py-6 text-gray-400">
+                        <p className="text-sm">Nenhuma despesa extra adicionada.</p>
                     </div>
                 ) : (
                     formData.expenses.map(expense => (
                         <div key={expense.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex justify-between items-center">
                             <div>
                                 <p className="font-bold text-gray-800">{expense.description}</p>
-                                <p className="text-xs text-gray-500 uppercase">{expense.category} • {new Date(expense.date).toLocaleDateString()}</p>
+                                <p className="text-xs text-gray-500 uppercase">{expense.category}</p>
                             </div>
                             <div className="flex items-center gap-3">
                                 <span className="font-bold text-red-500">- R$ {expense.amount}</span>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Truck, PlusCircle, MessageSquareText } from 'lucide-react';
+import { LayoutDashboard, Truck, PlusCircle } from 'lucide-react';
 
 export const BottomNav: React.FC = () => {
   const location = useLocation();
@@ -11,7 +11,6 @@ export const BottomNav: React.FC = () => {
     { path: '/', icon: LayoutDashboard, label: 'Início' },
     { path: '/freights', icon: Truck, label: 'Fretes' },
     { path: '/add', icon: PlusCircle, label: 'Novo', highlight: true },
-    { path: '/assistant', icon: MessageSquareText, label: 'Assistente' },
   ];
 
   return (

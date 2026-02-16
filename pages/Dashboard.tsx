@@ -2,25 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { getFreights, seedData } from '../services/storage';
 import { Freight } from '../types';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
-import { Wallet, TrendingUp, TrendingDown, RefreshCcw } from 'lucide-react';
-import { getFreightInsights } from '../services/geminiService';
+import { Wallet, TrendingUp, TrendingDown } from 'lucide-react';
 
 export const Dashboard: React.FC = () => {
   const [freights, setFreights] = useState<Freight[]>([]);
-  const [insight, setInsight] = useState<string>('');
-  const [loadingInsight, setLoadingInsight] = useState(false);
 
   useEffect(() => {
     seedData();
     const data = getFreights();
     setFreights(data);
-    
-    // Auto-load insights on mount
-    setLoadingInsight(true);
-    getFreightInsights(data).then(text => {
-        setInsight(text);
-        setLoadingInsight(false);
-    });
   }, []);
 
   const totalRevenue = freights.reduce((acc, f) => acc + f.price, 0);
@@ -114,21 +104,6 @@ export const Dashboard: React.FC = () => {
                     <span className="text-sm font-medium text-gray-600">{d.name}</span>
                 </div>
             ))}
-        </div>
-      </div>
-
-      {/* Gemini AI Insight */}
-      <div className="bg-gradient-to-br from-indigo-50 to-purple-50 p-6 rounded-3xl border border-indigo-100">
-        <div className="flex items-center gap-2 mb-3 text-indigo-700">
-            <RefreshCcw className={`${loadingInsight ? 'animate-spin' : ''}`} size={18} />
-            <h3 className="font-bold">Análise Inteligente</h3>
-        </div>
-        <div className="prose prose-sm prose-indigo text-gray-700 leading-relaxed">
-            {loadingInsight ? (
-                <p className="animate-pulse">Analisando seus dados de transporte...</p>
-            ) : (
-                <div dangerouslySetInnerHTML={{ __html: insight.replace(/\n/g, '<br/>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>') }} />
-            )}
         </div>
       </div>
     </div>

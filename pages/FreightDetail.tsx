@@ -3,14 +3,11 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { getFreights, deleteFreight } from '../services/storage';
 import { Freight } from '../types';
 import { ChevronLeft, MapPin, Calendar, Truck, DollarSign, Wallet, Receipt, Trash2, Map as MapIcon } from 'lucide-react';
-import { Button } from '../components/ui/Button';
-import { getRouteCoordinates } from '../services/geminiService';
 
 export const FreightDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [freight, setFreight] = useState<Freight | null>(null);
-  const [loadingMap, setLoadingMap] = useState(false);
 
   useEffect(() => {
     const allFreights = getFreights();
@@ -38,16 +35,10 @@ export const FreightDetail: React.FC = () => {
     }
   };
 
-  const handleOpenMap = async () => {
-    setLoadingMap(true);
-    try {
-        const coords = await getRouteCoordinates(freight.origin, freight.destination);
-        navigate(`/map?ol=${coords.originLat}&ola=${coords.originLng}&dl=${coords.destLat}&dla=${coords.destLng}&o=${encodeURIComponent(freight.origin)}&d=${encodeURIComponent(freight.destination)}`);
-    } catch (e) {
-        alert("Erro ao abrir mapa.");
-    } finally {
-        setLoadingMap(false);
-    }
+  const handleOpenMap = () => {
+    // Open Google Maps natively
+    const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(freight.origin)}&destination=${encodeURIComponent(freight.destination)}`;
+    window.open(url, '_blank');
   };
 
   return (
@@ -106,10 +97,9 @@ export const FreightDetail: React.FC = () => {
 
             <button 
                 onClick={handleOpenMap}
-                disabled={loadingMap}
                 className="mt-4 w-full py-2 bg-brand-50 text-brand-600 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-brand-100 transition-colors"
             >
-                {loadingMap ? "Carregando..." : <><MapIcon size={16} /> Ver no Mapa</>}
+                <MapIcon size={16} /> Ver no Google Maps
             </button>
         </div>
 

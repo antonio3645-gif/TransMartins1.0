@@ -4,7 +4,6 @@ import { Layout } from './components/Layout';
 import { Dashboard } from './pages/Dashboard';
 import { FreightList } from './pages/FreightList';
 import { AddFreight } from './pages/AddFreight';
-import { AIAnalyst } from './pages/AIAnalyst';
 import { MapPage } from './pages/MapPage';
 import { FreightDetail } from './pages/FreightDetail';
 
@@ -17,7 +16,7 @@ function App() {
           <Route path="/freights" element={<FreightList />} />
           <Route path="/freights/:id" element={<FreightDetail />} />
           <Route path="/add" element={<AddFreight />} />
-          <Route path="/assistant" element={<AIAnalyst />} />
+          {/* MapPage is kept for legacy support if needed, but we will rely on Google Maps links */}
           <Route path="/map" element={<MapPage />} />
         </Routes>
       </Layout>
